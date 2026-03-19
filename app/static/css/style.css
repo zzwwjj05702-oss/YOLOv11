@@ -1,0 +1,75 @@
+/* 食材智能识别系统 - 自定义样式 */
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+    width: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* 上传区域拖拽高亮 */
+#upload-area.drag-over {
+    border-color: #10b981;
+    background-color: #ecfdf5;
+}
+
+/* 检测结果项动画 */
+.detection-item {
+    animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 置信度进度条 */
+.confidence-bar {
+    height: 4px;
+    border-radius: 2px;
+    transition: width 0.3s ease;
+}
+
+/* Tab 切换动画 */
+.tab-btn {
+    transition: all 0.2s ease;
+}
+
+/* 加载动画 */
+.loading-pulse {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* 视频容器 */
+#camera-video, #camera-result {
+    max-height: 70vh;
+    object-fit: contain;
+}
+
+/* 响应式调整 */
+@media (max-width: 1024px) {
+    #result-image {
+        max-height: 60vh;
+        object-fit: contain;
+    }
+}

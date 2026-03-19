@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食材智能识别系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#10b981',
+                        accent: '#059669',
+                        dark: '#1e293b',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-gradient-to-r from-emerald-600 to-teal-600 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
+                    <svg class="w-7 h-7 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white">食材智能识别系统</h1>
+                    <p class="text-emerald-100 text-xs">基于 YOLOv11 + EfficientNet + Transformer</p>
+                </div>
+            </div>
+            <div id="model-status" class="flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" id="status-dot"></span>
+                <span class="text-white text-sm" id="status-text">检查模型中...</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Tab 切换 -->
+        <div class="flex space-x-1 bg-gray-200 rounded-xl p-1 max-w-md mx-auto mb-6">
+            <button id="tab-image" onclick="switchTab('image')"
+                    class="tab-btn flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all
+                           bg-white text-emerald-700 shadow-sm">
+                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                图片检测
+            </button>
+            <button id="tab-camera" onclick="switchTab('camera')"
+                    class="tab-btn flex-1 py-2.5 px-4 rounded-lg text-sm font-medium transition-all
+                           text-gray-600 hover:text-gray-800">
+                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+                实时摄像头
+            </button>
+        </div>
+
+        <!-- 图片检测模式 -->
+        <div id="panel-image" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 左: 上传区域 + 图片展示 -->
+            <div class="lg:col-span-2 space-y-4">
+                <!-- 上传区域 -->
+                <div id="upload-area"
+                     class="border-2 border-dashed border-gray-300 rounded-2xl p-8
+                            text-center hover:border-emerald-400 transition-colors cursor-pointer
+                            bg-white shadow-sm"
+                     ondragover="event.preventDefault(); this.classList.add('border-emerald-500', 'bg-emerald-50')"
+                     ondragleave="this.classList.remove('border-emerald-500', 'bg-emerald-50')"
+                     ondrop="handleDrop(event)"
+                     onclick="document.getElementById('file-input').click()">
+                    <svg class="w-12 h-12 mx-auto text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                              d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                    </svg>
+                    <p class="text-gray-600 font-medium">拖拽图片到此处或点击上传</p>
+                    <p class="text-gray-400 text-sm mt-1">支持 JPG, PNG, BMP 格式</p>
+                    <input type="file" id="file-input" class="hidden" accept="image/*" onchange="handleFileSelect(event)">
+                </div>
+
+                <!-- 参数设置 -->
+                <div class="bg-white rounded-xl shadow-sm p-4 flex flex-wrap items-center gap-4">
+                    <div class="flex items-center space-x-2">
+                        <label class="text-sm text-gray-600 whitespace-nowrap">置信度:</label>
+                        <input type="range" id="conf-slider" min="0.05" max="0.95" step="0.05" value="0.25"
+                               class="w-24 accent-emerald-600" oninput="updateSliderLabel('conf')">
+                        <span id="conf-value" class="text-sm font-mono text-emerald-700 w-10">0.25</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <label class="text-sm text-gray-600 whitespace-nowrap">NMS IoU:</label>
+                        <input type="range" id="iou-slider" min="0.1" max="0.9" step="0.05" value="0.45"
+                               class="w-24 accent-emerald-600" oninput="updateSliderLabel('iou')">
+                        <span id="iou-value" class="text-sm font-mono text-emerald-700 w-10">0.45</span>
+                    </div>
+                    <button id="detect-btn" onclick="detectImage()"
+                            class="ml-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg
+                                   font-medium text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled>
+                        开始检测
+                    </button>
+                </div>
+
+                <!-- 结果图片 -->
+                <div id="result-container" class="hidden bg-white rounded-2xl shadow-sm overflow-hidden">
+                    <div class="relative">
+                        <img id="result-image" class="w-full" alt="检测结果">
+                        <div id="loading-overlay"
+                             class="hidden absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center">
+                            <div class="flex items-center space-x-3 bg-white rounded-lg px-5 py-3 shadow-lg">
+                                <div class="animate-spin w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full"></div>
+                                <span class="text-gray-700 text-sm">检测中...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右: 检测结果列表 -->
+            <div class="space-y-4">
+                <!-- 推理信息 -->
+                <div id="inference-info" class="hidden bg-white rounded-xl shadow-sm p-4">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">检测信息</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-emerald-50 rounded-lg p-3 text-center">
+                            <p class="text-2xl font-bold text-emerald-700" id="det-count">0</p>
+                            <p class="text-xs text-gray-500">检测目标数</p>
+                        </div>
+                        <div class="bg-blue-50 rounded-lg p-3 text-center">
+                            <p class="text-2xl font-bold text-blue-700" id="det-time">0</p>
+                            <p class="text-xs text-gray-500">推理时间(ms)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 检测结果列表 -->
+                <div id="detections-panel" class="hidden bg-white rounded-xl shadow-sm p-4">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">检测结果</h3>
+                    <div id="detections-list" class="space-y-2 max-h-96 overflow-y-auto">
+                        <!-- 动态填充 -->
+                    </div>
+                </div>
+
+                <!-- 模型信息 -->
+                <div class="bg-white rounded-xl shadow-sm p-4">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">模型架构</h3>
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Backbone</span>
+                            <span class="text-gray-800 font-medium">EfficientNet-B2</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">注意力机制</span>
+                            <span class="text-gray-800 font-medium">CBAM + SE</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Transformer</span>
+                            <span class="text-gray-800 font-medium">Swin Transformer</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">损失函数</span>
+                            <span class="text-gray-800 font-medium">WIoU + Varifocal</span>
+                        </div>
+                        <div class="flex justify-between" id="model-params-row">
+                            <span class="text-gray-500">参数量</span>
+                            <span class="text-gray-800 font-medium" id="model-params">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 摄像头检测模式 -->
+        <div id="panel-camera" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-4">
+                <!-- 视频画面 -->
+                <div class="bg-black rounded-2xl overflow-hidden shadow-sm relative">
+                    <video id="camera-video" class="w-full hidden" autoplay playsinline></video>
+                    <canvas id="camera-canvas" class="w-full hidden"></canvas>
+                    <img id="camera-result" class="w-full hidden" alt="实时检测">
+                    <div id="camera-placeholder"
+                         class="flex flex-col items-center justify-center py-32 text-gray-400">
+                        <svg class="w-16 h-16 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                  d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        </svg>
+                        <p class="text-sm">点击下方按钮启动摄像头</p>
+                    </div>
+                </div>
+
+                <!-- 摄像头控制 -->
+                <div class="bg-white rounded-xl shadow-sm p-4 flex items-center gap-4">
+                    <button id="camera-start-btn" onclick="startCamera()"
+                            class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg
+                                   font-medium text-sm transition-colors">
+                        启动摄像头
+                    </button>
+                    <button id="camera-stop-btn" onclick="stopCamera()"
+                            class="hidden bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-lg
+                                   font-medium text-sm transition-colors">
+                        停止检测
+                    </button>
+                    <div class="flex items-center space-x-2 ml-auto">
+                        <label class="text-sm text-gray-600">置信度:</label>
+                        <input type="range" id="camera-conf-slider" min="0.05" max="0.95" step="0.05" value="0.25"
+                               class="w-20 accent-emerald-600" oninput="updateSliderLabel('camera-conf')">
+                        <span id="camera-conf-value" class="text-sm font-mono text-emerald-700 w-10">0.25</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右: 实时信息 -->
+            <div class="space-y-4">
+                <div class="bg-white rounded-xl shadow-sm p-4">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">实时状态</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-emerald-50 rounded-lg p-3 text-center">
+                            <p class="text-2xl font-bold text-emerald-700" id="camera-det-count">0</p>
+                            <p class="text-xs text-gray-500">目标数</p>
+                        </div>
+                        <div class="bg-blue-50 rounded-lg p-3 text-center">
+                            <p class="text-2xl font-bold text-blue-700" id="camera-fps">0</p>
+                            <p class="text-xs text-gray-500">FPS</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-4">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">检测结果</h3>
+                    <div id="camera-detections-list" class="space-y-2 max-h-80 overflow-y-auto">
+                        <p class="text-gray-400 text-sm text-center py-4">等待检测...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部 -->
+    <footer class="bg-white border-t mt-8 py-4">
+        <div class="max-w-7xl mx-auto px-4 text-center text-gray-400 text-xs">
+            <p>食材智能识别系统 | YOLOv11 + EfficientNet-B2 + CBAM + Swin Transformer</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# Training hyperparameters
+
+# Training
+epochs: 150
+batch_size: 8
+imgsz: 640
+workers: 0
+
+# Optimizer
+optimizer: SGD
+lr0: 0.01
+lrf: 0.01
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3
+warmup_momentum: 0.8
+warmup_bias_lr: 0.1
+
+# LR scheduler
+scheduler: cosine
+
+# Loss weights
+box: 7.5
+cls: 0.5
+dfl: 1.5
+
+# Data augmentation
+hsv_h: 0.015
+hsv_s: 0.7
+hsv_v: 0.4
+degrees: 10.0
+translate: 0.1
+scale: 0.5
+fliplr: 0.5
+flipud: 0.0
+mosaic: 1.0
+mixup: 0.15
+
+# Model
+reg_max: 16
+backbone_name: efficientnet_b2
+pretrained: true
+
+# Freeze
+freeze_backbone_epochs: 5
+
+# AMP
+amp: true
+
+# Save
+save_period: 10
